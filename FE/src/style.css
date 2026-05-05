@@ -194,3 +194,165 @@ details summary:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* New UI Elements */
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.tabs button {
+  background: transparent;
+  color: #1a365d;
+  border: 1px solid #1a365d;
+  padding: 10px 20px;
+  text-transform: none;
+}
+
+.tabs button.active {
+  background: #1a365d;
+  color: #fff;
+}
+
+.search-form {
+  display: grid;
+  gap: 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-weight: 600;
+  color: #1a365d;
+  font-size: 0.9rem;
+}
+
+.doc-select {
+  width: 100%;
+  border: 1px solid #ffd8a8;
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 1rem;
+  color: #2c3e50;
+  background: #fff;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.btn-secondary {
+  background: #718096;
+  padding: 8px 16px;
+  font-size: 0.8rem;
+}
+
+.doc-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.delete-btn {
+  background: #e53e3e;
+  padding: 8px 16px;
+  font-size: 0.8rem;
+}
+
+.delete-btn:hover {
+  background: #c53030;
+}
+
+.status-card p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+}
+
+.close-btn {
+  background: transparent;
+  color: #718096;
+  border: none;
+  font-size: 1.5rem;
+  padding: 0;
+  cursor: pointer;
+}
+
+.close-btn:hover {
+  color: #2c3e50;
+  background: transparent;
+  transform: none;
+}
+
+/* Technical Details Styles */
+
+.radio-group {
+  display: flex;
+  gap: 15px;
+  padding: 10px 0;
+}
+
+.radio-group label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+
+.tech-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px;
+  background: #f8fafc;
+  border-radius: 6px;
+  border-left: 4px solid #1a365d;
+}
+
+.tech-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: #edf2f7;
+  color: #4a5568;
+  border-radius: 4px;
+}
+
+.tech-badge.semantic {
+  background: #faf5ff;
+  color: #6b46c1;
+  border: 1px solid #e9d8fd;
+}
+
+.tech-badge.keyword {
+  background: #ebf8ff;
+  color: #2b6cb0;
+  border: 1px solid #bee3f8;
+}
+
+.piece-footer {
+  margin-top: 8px;
+  border-top: 1px solid #edf2f7;
+  padding-top: 4px;
+  color: #a0aec0;
+  font-style: italic;
+}
+
+.piece-content {
+  line-height: 1.5;
+  color: #2d3748;
+}

@@ -39,4 +39,10 @@ public class DocController {
                 ))
                 .collect(Collectors.toList());
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        documentService.deleteDocument(id);
+        return ResponseEntity.ok().build();
+    }
 }

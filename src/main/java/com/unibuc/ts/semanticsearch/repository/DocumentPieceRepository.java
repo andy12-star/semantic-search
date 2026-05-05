@@ -26,10 +26,11 @@ public interface DocumentPieceRepository extends JpaRepository<DocumentPiece, Lo
                     (1 - VECTOR_DISTANCE(dp.embedding, TO_VECTOR(:queryVector), COSINE)) as score
                 FROM document_pieces dp
                 JOIN documents d ON dp.document_id = d.id
+                WHERE (:docId IS NULL OR d.id = :docId)
                 ORDER BY score DESC
             ) WHERE rownum <= :topK
             """, nativeQuery = true)
-    List<Object[]> findTopKClosestNative(@Param("queryVector") String queryVector, @Param("topK") int topK);
+    List<Object[]> findTopKClosestNative(@Param("queryVector") String queryVector, @Param("topK") int topK, @Param("docId") Long docId);
 
     @Query(value = """
             SELECT 
@@ -46,7 +47,8 @@ public interface DocumentPieceRepository extends JpaRepository<DocumentPiece, Lo
             FROM document_pieces dp
             JOIN documents d ON dp.document_id = d.id
             WHERE LOWER(dp.content) LIKE LOWER(CONCAT('%', CONCAT(:keyword, '%')))
+              AND (:docId IS NULL OR d.id = :docId)
             FETCH FIRST :topK ROWS ONLY
             """, nativeQuery = true)
-    List<Object[]> findByKeywordNative(@Param("keyword") String keyword, @Param("topK") int topK);
+    List<Object[]> findByKeywordNative(@Param("keyword") String keyword, @Param("topK") int topK, @Param("docId") Long docId);
 }

@@ -18,12 +18,19 @@ public class SearchController {
 
     @PostMapping("/search")
     public List<DocSearchResultDto> search(@RequestBody SearchRequest request) {
-        return documentService.search(request.getQuery());
+        return documentService.search(request.getQuery(), request.getDocId(), request.getSearchMode());
     }
 
     public static class SearchRequest {
         private String query;
+        private Long docId;
+        private String searchMode = "HYBRID";
+
         public String getQuery() { return query; }
         public void setQuery(String query) { this.query = query; }
+        public Long getDocId() { return docId; }
+        public void setDocId(Long docId) { this.docId = docId; }
+        public String getSearchMode() { return searchMode; }
+        public void setSearchMode(String searchMode) { this.searchMode = searchMode; }
     }
 }

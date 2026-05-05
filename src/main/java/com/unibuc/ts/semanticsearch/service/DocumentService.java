@@ -27,8 +27,8 @@ public class DocumentService {
     private final DocumentPieceRepository pieceRepository;
     private final EmbeddingModel embeddingModel;
 
-    private static final int CHUNK_SIZE = 600; 
-    private static final int CHUNK_OVERLAP = 100;
+    private static final int CHUNK_SIZE = 300; 
+    private static final int CHUNK_OVERLAP = 50;
 
     public DocumentService(DocRepository docRepository, 
                            DocumentPieceRepository pieceRepository, 
@@ -166,48 +166,74 @@ public class DocumentService {
         return docRepository.findAll();
     }
 
-    public List<DocSearchResultDto> search(String query) {
+    @Transactional
+    public void deleteDocument(Long id) {
+        docRepository.deleteById(id);
+    }
+
+    public List<DocSearchResultDto> search(String query, Long docId, String searchMode) {
         if (query == null || query.trim().isEmpty()) return new ArrayList<>();
         
-        float[] queryVector = embeddingModel.embed(query).content().vector();
-        String queryVectorStr = Arrays.toString(queryVector);
+        List<Object[]> semanticRows = new ArrayList<>();
+        List<Object[]> keywordRows = new ArrayList<>();
 
-        List<Object[]> semanticResults = pieceRepository.findTopKClosestNative(queryVectorStr, 20);
-        List<Object[]> keywordResults = pieceRepository.findByKeywordNative(query.trim(), 20);
+        if ("HYBRID".equals(searchMode) || "SEMANTIC".equals(searchMode)) {
+            float[] queryVector = embeddingModel.embed(query).content().vector();
+            String queryVectorStr = Arrays.toString(queryVector);
+            semanticRows = pieceRepository.findTopKClosestNative(queryVectorStr, 40, docId);
+        }
 
+        if ("HYBRID".equals(searchMode) || "KEYWORD".equals(searchMode)) {
+            keywordRows = pieceRepository.findByKeywordNative(query.trim(), 40, docId);
+        }
+
+        Map<Long, SearchResultDto> allPieces = new HashMap<>();
+        Set<Long> keywordIds = keywordRows.stream().map(r -> ((Number) r[0]).longValue()).collect(Collectors.toSet());
+
+        // Process Semantic
+        for (Object[] row : semanticRows) {
+            Long pieceId = ((Number) row[0]).longValue();
+            Double semanticScore = ((Number) row[9]).doubleValue();
+            
+            if (semanticScore < 0.25) continue;
+
+            boolean isHybrid = keywordIds.contains(pieceId);
+            double combinedScore = isHybrid ? Math.min(1.0, semanticScore + 0.3) : semanticScore;
+            String type = isHybrid ? "HYBRID" : "SEMANTIC";
+            String expl = isHybrid ? "AI + Cuvânt cheie" : "AI (Similaritate)";
+
+            allPieces.put(pieceId, mapToDto(row, semanticScore, isHybrid ? 1.0 : 0.0, combinedScore, expl, type));
+        }
+
+        // Process Keyword only
+        for (Object[] row : keywordRows) {
+            Long pieceId = ((Number) row[0]).longValue();
+            if (!allPieces.containsKey(pieceId)) {
+                allPieces.put(pieceId, mapToDto(row, 0.0, 1.0, 0.9, "Cuvânt cheie", "KEYWORD"));
+            }
+        }
+
+        // Group by Document
         Map<Long, DocSearchResultDto> resultsMap = new HashMap<>();
-        Set<Long> processedPieceIds = new HashSet<>();
-
-        processRawResults(keywordResults, resultsMap, processedPieceIds, 1.0);
-        processRawResults(semanticResults, resultsMap, processedPieceIds, null);
+        for (SearchResultDto piece : allPieces.values()) {
+            DocSearchResultDto docDto = resultsMap.computeIfAbsent(piece.documentId(), id -> new DocSearchResultDto(
+                    piece.documentId(), piece.fileName(), piece.sourceType(), piece.pdfTitle(), piece.pdfAuthor(),
+                    null, -1.0, 0.0, 0, new ArrayList<>()
+            ));
+            docDto.topPieces().add(piece);
+        }
 
         List<DocSearchResultDto> finalResults = new ArrayList<>();
         for (DocSearchResultDto temp : resultsMap.values()) {
-            Double bestScore = temp.topPieces().stream()
-                    .mapToDouble(SearchResultDto::semanticScore)
-                    .max().orElse(0.0);
-            
+            Double bestScore = temp.topPieces().stream().mapToDouble(SearchResultDto::combinedScore).max().orElse(0.0);
+            Double avgScore = temp.topPieces().stream().mapToDouble(SearchResultDto::combinedScore).average().orElse(0.0);
             Integer bestPage = temp.topPieces().stream()
-                    .filter(p -> p.semanticScore().equals(bestScore))
-                    .map(SearchResultDto::pageNumber)
-                    .filter(Objects::nonNull)
-                    .findFirst().orElse(null);
-            
-            Double avgScore = temp.topPieces().stream()
-                    .mapToDouble(SearchResultDto::semanticScore)
-                    .average().orElse(0.0);
+                    .filter(p -> p.combinedScore().equals(bestScore))
+                    .map(SearchResultDto::pageNumber).filter(Objects::nonNull).findFirst().orElse(null);
 
             finalResults.add(new DocSearchResultDto(
-                    temp.documentId(),
-                    temp.fileName(),
-                    temp.sourceType(),
-                    temp.pdfTitle(),
-                    temp.pdfAuthor(),
-                    bestPage,
-                    bestScore,
-                    avgScore,
-                    temp.topPieces().size(),
-                    temp.topPieces()
+                    temp.documentId(), temp.fileName(), temp.sourceType(), temp.pdfTitle(), temp.pdfAuthor(),
+                    bestPage, bestScore, avgScore, temp.topPieces().size(), temp.topPieces()
             ));
         }
 
@@ -215,57 +241,20 @@ public class DocumentService {
         return finalResults;
     }
 
-    private void processRawResults(List<Object[]> rows, Map<Long, DocSearchResultDto> resultsMap, Set<Long> processedPieceIds, Double forcedScore) {
-        for (Object[] row : rows) {
-            Long pieceId = ((Number) row[0]).longValue();
-            if (processedPieceIds.contains(pieceId)) continue;
-            processedPieceIds.add(pieceId);
-
-            Integer pieceIndex = ((Number) row[1]).intValue();
-            Integer pageNumber = row[2] != null ? ((Number) row[2]).intValue() : null;
-            String content = toStringValue(row[3]);
-            Long docId = ((Number) row[4]).longValue();
-            String fileName = toStringValue(row[5]);
-            String sourceType = toStringValue(row[6]);
-            String pdfTitle = toStringValue(row[7]);
-            String pdfAuthor = toStringValue(row[8]);
-            Double score = forcedScore != null ? forcedScore : ((Number) row[9]).doubleValue();
-
-            if (forcedScore == null && score < 0.45) continue; 
-
-
-            DocSearchResultDto dto = resultsMap.computeIfAbsent(docId, id -> new DocSearchResultDto(
-                    docId,
-                    fileName,
-                    sourceType,
-                    pdfTitle,
-                    pdfAuthor,
-                    null, 
-                    -1.0, 
-                    0.0,  
-                    0,    
-                    new ArrayList<>()
-            ));
-
-            SearchResultDto pieceDto = new SearchResultDto(
-                    pieceId,
-                    docId,
-                    fileName,
-                    sourceType,
-                    pdfTitle,
-                    pdfAuthor,
-                    content,
-                    null, 
-                    pieceIndex,
-                    pageNumber,
-                    score, 
-                    null, 
-                    score, 
-                    "Hybrid match",
-                    forcedScore != null ? "KEYWORD" : "SEMANTIC"
-            );
-            dto.topPieces().add(pieceDto);
-        }
+    private SearchResultDto mapToDto(Object[] row, Double sem, Double kw, Double combined, String expl, String type) {
+        return new SearchResultDto(
+                ((Number) row[0]).longValue(),
+                ((Number) row[4]).longValue(),
+                toStringValue(row[5]),
+                toStringValue(row[6]),
+                toStringValue(row[7]),
+                toStringValue(row[8]),
+                toStringValue(row[3]),
+                null,
+                ((Number) row[1]).intValue(),
+                row[2] != null ? ((Number) row[2]).intValue() : null,
+                sem, kw, combined, expl, type
+        );
     }
 
     private String toStringValue(Object obj) {
