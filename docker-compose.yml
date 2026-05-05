@@ -1,0 +1,15 @@
+services:
+  oracle-db:
+    image: gvenzl/oracle-free:23-slim
+    container_name: oracle-free
+    ports:
+      - "1521:1521"
+    environment:
+      - ORACLE_PASSWORD=proiect_ai
+      - APP_USER=proiect_ai
+      - APP_USER_PASSWORD=proiect_ai
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+
+volumes:
+  oracle_data:
