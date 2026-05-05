@@ -6,7 +6,7 @@ function App() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [docs, setDocs] = useState([]);
-  const [upload, setUpload] = useState({ fileName: '', sourceType: 'PDF', content: '' });
+  const [file, setFile] = useState(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -18,7 +18,7 @@ function App() {
     try {
       const response = await fetch(`${API_BASE}/docs`);
       if (!response.ok) {
-        throw new Error('Nu se poate încărca lista de documente');
+        throw new Error('Nu se poate incarca lista de documente');
       }
       const data = await response.json();
       setDocs(data);
@@ -40,12 +40,12 @@ function App() {
         body: JSON.stringify({ query }),
       });
       if (!response.ok) {
-        throw new Error('Cererea de căutare a eșuat');
+        throw new Error('Cererea de cautare a esuat');
       }
       const data = await response.json();
       setResults(data);
       if (!Array.isArray(data) || data.length === 0) {
-        setMessage('Nu au fost găsite rezultate pentru această căutare.');
+        setMessage('Nu au fost gasite rezultate pentru aceasta cautare.');
       }
     } catch (error) {
       setMessage(error.message);
@@ -54,24 +54,50 @@ function App() {
     }
   }
 
+  const highlightText = (text, query) => {
+    if (!query || !text) return text;
+
+    const words = query.split(/\s+/)
+      .filter(word => word.length > 2)
+      .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+    if (words.length === 0) return text;
+
+    const pattern = new RegExp(`(${words.join('|')})`, 'gi');
+    const parts = text.split(pattern);
+
+    return parts.map((part, i) =>
+      pattern.test(part) ? <mark key={i} className="highlight">{part}</mark> : part
+    );
+  };
+
   async function uploadDoc(event) {
     event.preventDefault();
+    if (!file) return;
+
+    setLoading(true);
     setMessage('');
+
+    const formData = new FormData();
+    formData.append('file', file);
 
     try {
       const response = await fetch(`${API_BASE}/docs/upload`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(upload),
+        body: formData,
       });
       if (!response.ok) {
-        throw new Error('Încărcarea documentului a eșuat');
+        throw new Error('Incarcarea documentului a esuat');
       }
-      setUpload({ fileName: '', sourceType: 'PDF', content: '' });
-      setMessage('Document încărcat cu succes!');
+      setFile(null);
+      // Reset the file input
+      event.target.reset();
+      setMessage('Document incarcat cu succes!');
       loadDocs();
     } catch (error) {
       setMessage(error.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -79,20 +105,19 @@ function App() {
     <div className="app-container">
       <header>
         <h1>Semantic Search</h1>
-        <p>Un frontend simplu pentru căutare semantică de documente.</p>
       </header>
 
       <section className="card">
-        <h2>Caută documente</h2>
+        <h2>Cauta documente</h2>
         <form onSubmit={searchDocs} className="form-grid">
           <input
             type="text"
-            placeholder="Introduceți o întrebare sau un cuvânt cheie"
+            placeholder="Introduceti o intrebare sau un cuvant cheie"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           <button type="submit" disabled={loading || !query.trim()}>
-            {loading ? 'Căutare...' : 'Caută'}
+            {loading ? 'Cautare...' : 'Cauta'}
           </button>
         </form>
       </section>
@@ -105,29 +130,47 @@ function App() {
 
       <section className="card grid-two">
         <div>
-          <h2>Rezultate căutare</h2>
+          <h2>Rezultate cautare</h2>
           {results.length === 0 ? (
-            <p>Românește: fă o căutare pentru a vedea rezultatele aici.</p>
+            <p>Fa o cautare pentru a vedea rezultatele aici.</p>
           ) : (
             results.map((doc) => (
               <article className="result-card" key={doc.documentId}>
                 <div className="result-header">
                   <div>
                     <strong>{doc.fileName}</strong>
-                    <p className="meta">{doc.pdfTitle || 'Titlu necunoscut'} • {doc.pdfAuthor || 'Autor necunoscut'}</p>
+                    <p className="meta">
+                      {doc.pdfTitle && doc.pdfTitle !== 'Titlu necunoscut' && <span>{doc.pdfTitle}</span>}
+                      {doc.pdfAuthor && doc.pdfAuthor !== 'Autor necunoscut' && (
+                        <>
+                          {doc.pdfTitle && doc.pdfTitle !== 'Titlu necunoscut' && ' • '}
+                          <span>{doc.pdfAuthor}</span>
+                        </>
+                      )}
+                    </p>
                   </div>
-                  <div className="score">Scor: {doc.bestScore?.toFixed(2) ?? '-'}</div>
+                  <div className="score-badge">
+                    Scor: {(doc.bestScore * 100).toFixed(1)}%
+                  </div>
                 </div>
-                <p>{doc.sourceType} • Pagina cea mai bună: {doc.bestPageNumber ?? '-'}</p>
-                <p className="meta">Piese potrivite: {doc.matchedPieceCount}</p>
+                <p>{doc.sourceType} {doc.bestPageNumber ? `• Pagina: ${doc.bestPageNumber}` : ''}</p>
+                <p className="meta">Fragmente gasite: {doc.matchedPieceCount}</p>
                 {doc.topPieces?.length > 0 && (
                   <details>
-                    <summary>Vezi fragmente potrivite</summary>
+                    <summary>Vezi fragmente gasite</summary>
                     <div className="pieces-list">
                       {doc.topPieces.map((piece) => (
                         <div key={piece.pieceId} className="piece-card">
-                          <p>{piece.highlightedContent || piece.content}</p>
-                          <p className="meta">Scor semantic: {piece.semanticScore?.toFixed(2) ?? '-'} • {piece.matchType}</p>
+                          <div className="piece-header">
+                            <span className={`badge ${piece.matchType === 'KEYWORD' ? 'badge-keyword' : 'badge-semantic'}`}>
+                              {piece.matchType === 'KEYWORD' ? 'Cuvant cheie' : 'Semantic'}
+                            </span>
+                            <div className="piece-meta">
+                              {piece.pageNumber && <span className="meta">Pagina: {piece.pageNumber} • </span>}
+                              <span className="score-text">Scor: {(piece.combinedScore * 100).toFixed(1)}%</span>
+                            </div>
+                          </div>
+                          <p>{highlightText(piece.content, query)}</p>
                         </div>
                       ))}
                     </div>
@@ -139,29 +182,15 @@ function App() {
         </div>
 
         <div>
-          <h2>Încarcă un document</h2>
+          <h2>Incarca un document</h2>
           <form onSubmit={uploadDoc} className="form-grid">
             <input
-              type="text"
-              placeholder="Nume fișier"
-              value={upload.fileName}
-              onChange={(event) => setUpload({ ...upload, fileName: event.target.value })}
+              type="file"
+              accept=".pdf,.txt,.doc,.docx"
+              onChange={(event) => setFile(event.target.files[0])}
             />
-            <select
-              value={upload.sourceType}
-              onChange={(event) => setUpload({ ...upload, sourceType: event.target.value })}
-            >
-              <option>PDF</option>
-              <option>TEXT</option>
-              <option>DOC</option>
-            </select>
-            <textarea
-              placeholder="Conținutul documentului..."
-              value={upload.content}
-              onChange={(event) => setUpload({ ...upload, content: event.target.value })}
-            />
-            <button type="submit" disabled={!upload.fileName.trim() || !upload.content.trim()}>
-              Încarcă
+            <button type="submit" disabled={!file || loading}>
+              {loading ? 'Se incarca...' : 'Incarca'}
             </button>
           </form>
         </div>
@@ -169,20 +198,20 @@ function App() {
 
       <section className="card">
         <div className="section-header">
-          <h2>Documente încărcate</h2>
-          <button type="button" onClick={loadDocs}>Reîncarcă</button>
+          <h2>Documente incarcate</h2>
+          <button type="button" onClick={loadDocs}>Reincarca</button>
         </div>
         <div className="docs-list">
           {docs.length === 0 ? (
-            <p>Niciun document încărcat.</p>
+            <p>Niciun document incarcat.</p>
           ) : (
             docs.map((doc) => (
               <article className="doc-card" key={doc.id}>
                 <div>
                   <strong>{doc.fileName}</strong>
-                  <p className="meta">{doc.sourceType} • încărcat la {new Date(doc.uploadedAt).toLocaleString()}</p>
+                  <p className="meta">{doc.sourceType} • incarcat la {new Date(doc.uploadedAt).toLocaleString()}</p>
                 </div>
-                <div className="meta">Piese: {doc.pieceCount}</div>
+                <div className="meta">Pagini: {doc.pieceCount}</div>
               </article>
             ))
           )}

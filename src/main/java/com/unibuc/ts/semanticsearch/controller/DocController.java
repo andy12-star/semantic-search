@@ -1,7 +1,6 @@
 package com.unibuc.ts.semanticsearch.controller;
 
 import com.unibuc.ts.semanticsearch.dto.DocSummaryDto;
-import com.unibuc.ts.semanticsearch.dto.UploadDocRequestDto;
 import com.unibuc.ts.semanticsearch.service.DocumentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,9 +18,9 @@ public class DocController {
         this.documentService = documentService;
     }
 
-    @PostMapping("/upload")
-    public ResponseEntity<Void> upload(@RequestBody UploadDocRequestDto request) {
-        documentService.uploadDocument(request);
+    @PostMapping(value = "/upload", consumes = "multipart/form-data")
+    public ResponseEntity<Void> upload(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        documentService.uploadDocument(file);
         return ResponseEntity.ok().build();
     }
 

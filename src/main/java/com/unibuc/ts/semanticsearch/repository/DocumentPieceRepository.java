@@ -13,10 +13,40 @@ public interface DocumentPieceRepository extends JpaRepository<DocumentPiece, Lo
 
     @Query(value = """
             SELECT * FROM (
-                SELECT dp.*, VECTOR_DISTANCE(dp.embedding, TO_VECTOR(:queryVector), COSINE) as distance
+                SELECT 
+                    dp.id as piece_id, 
+                    dp.piece_index, 
+                    dp.page_number, 
+                    dp.content, 
+                    d.id as doc_id,
+                    d.file_name,
+                    d.source_type,
+                    d.pdf_title,
+                    d.pdf_author,
+                    (1 - VECTOR_DISTANCE(dp.embedding, TO_VECTOR(:queryVector), COSINE)) as score
                 FROM document_pieces dp
-                ORDER BY distance ASC
+                JOIN documents d ON dp.document_id = d.id
+                ORDER BY score DESC
             ) WHERE rownum <= :topK
             """, nativeQuery = true)
-    List<DocumentPiece> findTopKClosest(@Param("queryVector") String queryVector, @Param("topK") int topK);
+    List<Object[]> findTopKClosestNative(@Param("queryVector") String queryVector, @Param("topK") int topK);
+
+    @Query(value = """
+            SELECT 
+                dp.id as piece_id, 
+                dp.piece_index, 
+                dp.page_number, 
+                dp.content, 
+                d.id as doc_id,
+                d.file_name,
+                d.source_type,
+                d.pdf_title,
+                d.pdf_author,
+                1.0 as score
+            FROM document_pieces dp
+            JOIN documents d ON dp.document_id = d.id
+            WHERE LOWER(dp.content) LIKE LOWER(CONCAT('%', CONCAT(:keyword, '%')))
+            FETCH FIRST :topK ROWS ONLY
+            """, nativeQuery = true)
+    List<Object[]> findByKeywordNative(@Param("keyword") String keyword, @Param("topK") int topK);
 }

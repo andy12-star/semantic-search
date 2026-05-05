@@ -75,12 +75,14 @@ public class Doc {
         private LocalDateTime uploadedAt;
         private String pdfTitle;
         private String pdfAuthor;
+        private Long fileSizeBytes;
 
         public DocBuilder fileName(String fileName) { this.fileName = fileName; return this; }
         public DocBuilder sourceType(String sourceType) { this.sourceType = sourceType; return this; }
         public DocBuilder uploadedAt(LocalDateTime uploadedAt) { this.uploadedAt = uploadedAt; return this; }
         public DocBuilder pdfTitle(String pdfTitle) { this.pdfTitle = pdfTitle; return this; }
         public DocBuilder pdfAuthor(String pdfAuthor) { this.pdfAuthor = pdfAuthor; return this; }
+        public DocBuilder fileSizeBytes(Long fileSizeBytes) { this.fileSizeBytes = fileSizeBytes; return this; }
 
         public Doc build() {
             Doc doc = new Doc();
@@ -89,6 +91,7 @@ public class Doc {
             doc.setUploadedAt(this.uploadedAt);
             doc.setPdfTitle(this.pdfTitle);
             doc.setPdfAuthor(this.pdfAuthor);
+            doc.setFileSizeBytes(this.fileSizeBytes);
             return doc;
         }
     }
