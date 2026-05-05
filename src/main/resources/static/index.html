@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semantic Search - Oracle AI</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+        .container { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { background: var(--card); border-right: 1px border var(--border); padding: 1.5rem; display: flex; flex-direction: column; overflow-y: auto; }
+        .sidebar h2 { font-size: 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
+        .upload-btn { background: var(--primary); color: white; border: none; padding: 0.75rem; border-radius: 0.5rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 600; margin-bottom: 1.5rem; }
+        .upload-btn:hover { opacity: 0.9; }
+        #file-input { display: none; }
+
+        .doc-list { list-style: none; }
+        .doc-item { padding: 0.75rem; border-radius: 0.5rem; cursor: pointer; margin-bottom: 0.5rem; border: 1px solid transparent; transition: all 0.2s; position: relative; }
+        .doc-item:hover { background: var(--bg); border-color: var(--border); }
+        .doc-item.active { background: #eff6ff; border-color: var(--primary); color: var(--primary); }
+        .doc-item .name { font-weight: 500; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; display: block; }
+        .doc-item .meta { font-size: 0.75rem; color: var(--secondary); }
+        .doc-item .delete-btn { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); color: #ef4444; opacity: 0; transition: opacity 0.2s; }
+        .doc-item:hover .delete-btn { opacity: 1; }
+
+        /* Main Area */
+        .main { padding: 2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 2rem; }
+        .search-box { background: var(--card); padding: 1.5rem; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); border: 1px solid var(--border); }
+        .search-input-wrapper { display: flex; gap: 1rem; margin-bottom: 1rem; }
+        .search-input { flex: 1; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.5rem; font-size: 1rem; outline: none; }
+        .search-input:focus { border-color: var(--primary); ring: 2px solid #bfdbfe; }
+        .search-btn { background: var(--primary); color: white; border: none; padding: 0 1.5rem; border-radius: 0.5rem; cursor: pointer; font-weight: 600; }
+
+        .search-options { display: flex; gap: 1.5rem; font-size: 0.875rem; color: var(--secondary); }
+        .search-options label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+
+        .results-header { display: flex; justify-content: space-between; align-items: center; }
+        .results-list { display: flex; flex-direction: column; gap: 1.5rem; }
+        .result-card { background: var(--card); padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border); transition: transform 0.2s; }
+        .result-card:hover { transform: translateY(-2px); border-color: #cbd5e1; }
+        .result-meta { display: flex; gap: 1rem; margin-bottom: 0.75rem; font-size: 0.75rem; color: var(--secondary); align-items: center; }
+        .score-badge { background: #dcfce7; color: #166534; padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-weight: 600; }
+        .result-content { font-size: 0.95rem; color: var(--text); }
+        mark.semantic-highlight { background: #fef08a; color: #854d0e; padding: 0.1rem 0; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+        .stat-card { background: var(--card); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border); text-align: center; }
+        .stat-val { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.875rem; color: var(--secondary); }
+
+        .loading { text-align: center; padding: 2rem; color: var(--secondary); }
+        .empty { text-align: center; padding: 4rem; color: var(--secondary); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <h2><i class="fas fa-brain"></i> SemanticSearch</h2>
+            <button class="upload-btn" onclick="document.getElementById('file-input').click()">
+                <i class="fas fa-plus"></i> Incarca Document
+            </button>
+            <input type="file" id="file-input" onchange="uploadFile(this.files[0])">
+            
+            <div id="stats-container" style="margin-bottom: 1.5rem;"></div>
+
+            <h3>Documente</h3>
+            <ul class="doc-list" id="doc-list">
+                <!-- Documente incarcate vor aparea aici -->
+            </ul>
+        </aside>
+
+        <main class="main">
+            <section class="search-box">
+                <div class="search-input-wrapper">
+                    <input type="text" id="search-query" class="search-input" placeholder="Ce doresti sa afli din documente?" onkeyup="if(event.key==='Enter') performSearch()">
+                    <button class="search-btn" onclick="performSearch()">Cauta</button>
+                </div>
+                <div class="search-options">
+                    <label><input type="radio" name="mode" value="semantic" checked> Semantic</label>
+                    <label><input type="radio" name="mode" value="keyword"> Cuvinte cheie</label>
+                    <label><input type="radio" name="mode" value="hybrid"> Hybrid</label>
+                    <label style="margin-left: auto;"><input type="checkbox" id="rerank" checked> Re-ranking inteligent</label>
+                </div>
+            </section>
+
+            <section id="results-section">
+                <div class="results-header">
+                    <h3 id="results-title">Rezultate</h3>
+                    <span id="results-count" style="font-size: 0.875rem; color: var(--secondary);"></span>
+                </div>
+                <div class="results-list" id="results-list">
+                    <div class="empty">Incarca un document si incepe cautarea...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let selectedDocId = null;
+
+        async function loadDocuments() {
+            try {
+                const res = await fetch('/api/documents');
+                const docs = await res.json();
+                const list = document.getElementById('doc-list');
+                list.innerHTML = '';
+                
+                if (docs.length === 0) {
+                    list.innerHTML = '<li class="meta" style="padding: 1rem; text-align: center;">Niciun document incarcat</li>';
+                    return;
+                }
+
+                docs.forEach(doc => {
+                    const li = document.createElement('li');
+                    li.className = `doc-item ${selectedDocId === doc.id ? 'active' : ''}`;
+                    li.onclick = () => selectDocument(doc.id);
+                    li.innerHTML = `
+                        <span class="name" title="${doc.fileName}">${doc.fileName}</span>
+                        <div class="meta">${doc.sourceType.toUpperCase()} • ${doc.chunksCount} bucati</div>
+                        <button class="delete-btn" onclick="deleteDocument(event, ${doc.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    `;
+                    list.appendChild(li);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/documents/stats');
+                const stats = await res.json();
+                const container = document.getElementById('stats-container');
+                container.innerHTML = `
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-val">${stats.totalDocuments}</div>
+                            <div class="stat-label">Doc</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-val">${stats.totalPieces}</div>
+                            <div class="stat-label">Bucati</div>
+                        </div>
+                    </div>
+                `;
+            } catch (e) { console.error(e); }
+        }
+
+        function selectDocument(id) {
+            selectedDocId = (selectedDocId === id) ? null : id;
+            loadDocuments();
+        }
+
+        async function uploadFile(file) {
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+
+            document.getElementById('results-list').innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Se proceseaza documentul...</div>';
+            
+            try {
+                const res = await fetch('/api/documents/upload-file', { method: 'POST', body: formData });
+                if (!res.ok) throw new Error(await res.text());
+                loadDocuments();
+                loadStats();
+                alert('Document incarcat cu succes!');
+                document.getElementById('results-list').innerHTML = '<div class="empty">Incepe cautarea in documentul nou...</div>';
+            } catch (e) {
+                alert('Eroare la incarcare: ' + e.message);
+                loadDocuments();
+            }
+        }
+
+        async function deleteDocument(event, id) {
+            event.stopPropagation();
+            if (!confirm('Sigur doresti sa stergi acest document?')) return;
+            try {
+                await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+                if (selectedDocId === id) selectedDocId = null;
+                loadDocuments();
+                loadStats();
+            } catch (e) { console.error(e); }
+        }
+
+        async function performSearch() {
+            const query = document.getElementById('search-query').value;
+            if (!query.trim()) return;
+
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+            const rerank = document.getElementById('rerank').checked;
+            
+            let url = `/api/documents/search?query=${encodeURIComponent(query)}&mode=${mode}&rerank=${rerank}`;
+            if (selectedDocId) url += `&documentId=${selectedDocId}`;
+
+            document.getElementById('results-list').innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Se cauta raspunsul...</div>';
+
+            try {
+                const res = await fetch(url);
+                const results = await res.json();
+                const list = document.getElementById('results-list');
+                list.innerHTML = '';
+                document.getElementById('results-count').innerText = `${results.length} rezultate gasite`;
+
+                if (results.length === 0) {
+                    list.innerHTML = '<div class="empty">Nu am gasit nimic relevant. Incearca o alta cautare.</div>';
+                    return;
+                }
+
+                results.forEach(res => {
+                    const card = document.createElement('div');
+                    card.className = 'result-card';
+                    card.innerHTML = `
+                        <div class="result-meta">
+                            <span class="score-badge">${Math.round(res.combinedScore * 100)}% Match</span>
+                            <span>${res.fileName}</span>
+                            <span>Pagina ${res.pageNumber || 'N/A'}</span>
+                            <span style="margin-left: auto; font-style: italic;">${res.matchType}</span>
+                        </div>
+                        <div class="result-content">${res.highlightedContent}</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 1rem;">
+                            ${res.rankExplanation}
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            } catch (e) {
+                list.innerHTML = '<div class="empty" style="color: #ef4444;">Eroare la cautare: ' + e.message + '</div>';
+            }
+        }
+
+        // Initial load
+        loadDocuments();
+        loadStats();
+    </script>
+</body>
+</html>
