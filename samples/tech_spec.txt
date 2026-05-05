@@ -1,0 +1,5 @@
+Noul protocol de comunicație X-Protocol 2026 implementează o arhitectură distribuită pentru reducerea latenței în rețelele 6G.
+Sistemul utilizează algoritmi de criptare cuantică pentru securizarea pachetelor de date. 
+Configurarea se realizează prin fișierul 'config.yaml', unde parametrul 'latency_threshold' trebuie setat sub 5ms.
+Hardware-ul necesar include unități de procesare tensorială (TPU) de generația a 5-a și minim 128GB memorie RAM ECC.
+Erorile de sistem sunt jurnalizate automat în '/var/log/xprotocol.log'.
