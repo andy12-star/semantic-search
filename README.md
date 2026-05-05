@@ -14,7 +14,7 @@ Proiectul permite procesarea documentelor complexe, extragerea textului, fragmen
 - [Configurare și rulare](#configurare-și-rulare)
 - [Endpoint-uri API](#endpoint-uri-api)
 - [Detalii Tehnice: Semantic Search & Vector Embeddings](#detalii-tehnice-semantic-search--vector-embeddings)
-- [Analiză Cazuri de Utilizare (Exemple practice)](#analiză-cazuri-de-utilizare-exemple-practice)
+- [Analiză Cazuri de Utilizare (Cazuri Reale)](#analiză-cazuri-de-utilizare-cazuri-reale)
 - [Limitări și posibile extinderi](#limitări-și-posibile-extinderi)
 - [Referințe](#referințe)
 
@@ -217,37 +217,31 @@ private static final int CHUNK_SIZE = 300;  // Caractere per fragment
 private static final int CHUNK_OVERLAP = 50; // Suprapunere pentru context
 ```
 
-## Analiză Cazuri de Utilizare (Exemple practice)
+## Analiză Cazuri de Utilizare (Cazuri Reale)
 
-Pentru a testa eficiența sistemului, am generat 3 documente de test în folderul `/samples`. Mai jos este o discuție despre rezultatele așteptate în diferite scenarii:
+Pentru o demonstrație practică, aplicația utilizează fișierele din folderul `/cases`. Acestea reprezintă documente PDF care, deși pot conține elemente vizuale, sunt procesate de motorul de căutare pentru extragerea contextului semantic:
 
-### Cazul 1: Căutare prin Sinonime (Semantic Search)
-*   **Document:** `samples/medical_info.txt` (conține termeni ca "afecțiuni cardiovascular", "infarct", "tensiune").
-*   **Query utilizator:** *"probleme cu inima și circulația sângelui"*
-*   **Rezultat:** Deși cuvintele "inimă" sau "sânge" nu apar exact în text, modelul de embedding va identifica similaritatea semantică cu "cardiovascular" și "infarct". 
-*   **Scor:** Se așteaptă un scor de ~0.75 - 0.85, demonstrând puterea Vector Search-ului față de o căutare clasică prin cuvinte cheie.
+### Cazul 1: Analiză Document Scant/Imagine (`cases/caz1.pdf`)
+*   **Descriere:** Reprezintă un document tip imagine salvat ca PDF.
+*   **Test Semantic:** Verifică capacitatea sistemului de a extrage textul (dacă există un strat de text) sau necesitatea unui modul OCR pentru imagini pure.
+*   **Interogare recomandată:** *"Care este subiectul principal al documentului 1?"*
 
-### Cazul 2: Termeni Tehnici și Cod (Hybrid Search)
-*   **Document:** `samples/tech_spec.txt` (conține "config.yaml", "latency_threshold", "6G").
-*   **Query utilizator:** *"cum setez limita de latență în config.yaml?"*
-*   **Rezultat:** 
-    *   **Keyword Match:** Va găsi exact string-ul "config.yaml".
-    *   **Semantic Match:** Va înțelege că "setez limita" este legat de "parametrul... trebuie setat".
-*   **Avantaj:** Modul hibrid va pune acest fragment pe prima poziție cu un scor de relevanță maxim (1.0), deoarece combină ambele tipuri de potriviri.
+### Cazul 2: Document Tehnic Complex (`cases/caz2.pdf`)
+*   **Descriere:** Document cu densitate mare de informație și terminologie specifică.
+*   **Test Hybrid:** Ideal pentru a vedea cum fuziunea între AI și Keyword Match prioritizează fragmentele tehnice.
+*   **Interogare recomandată:** Căutare după termeni specifici din document pentru a observa scorul hibrid (AI + Cuvânt cheie).
 
-### Cazul 3: Înțelegerea Contextului (Contextual Awareness)
-*   **Document:** `samples/cooking_recipe.txt` (conține pașii pentru lasagna).
-*   **Query utilizator:** *"la ce temperatură se bagă la cuptor pastele?"*
-*   **Rezultat:** Sistemul va returna fragmentul: *"Se coace în cuptorul preîncălzit la 180 de grade Celsius..."*.
-*   **Explicație:** Modelul "înțelege" că acțiunea de a pune la cuptor este echivalentă cu "se coace" în contextul unei rețete, chiar dacă interogarea folosește un limbaj mai colocvial.
+### Cazul 3: Document Administrativ/General (`cases/caz3.pdf`)
+*   **Descriere:** Un document cu structură clară, pagini multiple.
+*   **Test Context:** Demonstrează modul în care fragmentele mici (300 caractere) păstrează relevanța paginii de origine.
 
 ## Limitări și Posibile Extinderi
 
 - **Limitări:** Performanța pe fișiere extrem de mari (peste 500 pagini) poate fi îmbunătățită prin procesare asincronă.
 - **Extinderi viitoare:**
-    - Implementarea unui cache pentru embeddings.
-    - Integrare cu un model LLM (Ollama sau OpenAI) pentru a oferi un răspuns rezumat sub formă de chat (RAG).
-    - Adăugarea suportului pentru recunoaștere optică a caracterelor (OCR) pentru PDF-uri scanate.
+    - **OCR Integrat:** Pentru a procesa PDF-urile care sunt pur imagini (fără strat de text), este necesară integrarea Tesseract sau a unui serviciu Vision.
+    - **Vizualizare imagini:** Extragerea și stocarea imaginilor din PDF-uri pentru a fi afișate în rezultatele căutării.
+    - **Cache pentru embeddings:** Reducerea timpului de procesare la re-upload.
 
 ## Referințe
 
